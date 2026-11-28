@@ -1,29 +1,35 @@
 # Payments Consulting Agents
 
-A Python portfolio project for diagnosing issuer payment performance and retrieving market-specific consulting playbooks. All transaction aggregates and playbooks in this repository are synthetic.
+A Python portfolio demo for diagnosing payment approval declines and building an evidence-backed consulting brief. The issuer aggregates and training playbooks are synthetic.
 
-## Run the local demo
+## Start locally
 
-From the repository root with Python 3.11 or later:
+From the repository root, use Python 3.11 or later to create a virtual environment and start the dashboard. On PowerShell:
 
-```sh
-python -m payments_consulting.dashboard
+```powershell
+python -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+& .\.venv\Scripts\python.exe -m payments_consulting.dashboard
 ```
 
-Open http://127.0.0.1:8080. Run the default question for the UAE, then switch to Saudi Arabia. Both fixtures have a 1.5 percentage-point approval decline. The UAE case is driven by a decline within a segment. The Saudi case is driven by a change in transaction mix and illustrates a gap in local playbook coverage.
+On macOS or Linux, use `.venv/bin/python` for the last two commands. Open the loopback URL printed in the terminal. Pass `--port 8765` to request a fixed port.
 
-## Current implementation
+**Run baseline** works without an LLM or external services. **Run with model** uses an Ollama server and the locally available `qwen3:14b` by default. Set `OLLAMA_MODEL` to use another installed model. The first local model call may take longer while the weights load.
 
-- **Diagnosis** calculates weighted approval rates and decomposes change into within-segment rate and transaction-mix effects.
-- **Playbook retrieval** ranks applicable passages and links investigation actions to source excerpts.
-- **Dashboard** shows segment contributions, recommended actions, and gaps in evidence.
+## What the demo shows
 
-This first milestone uses deterministic Python and lexical retrieval. The next milestone adds model-directed orchestration, bounded SQL analysis, and an evidence-backed consulting brief. See the [GitHub Issues](https://github.com/aarbabaev/payments-consulting-agents/issues) for scope and acceptance criteria. Future Azure integration will use a replaceable retrieval adapter. The demo runs locally without external services.
+- LangGraph gives the planner a limited set of tools for parameterized SQLite slice analysis and market-aware playbook retrieval. Tool calls and results appear live in the dashboard.
+- The brief cites calculation records and retrieved excerpts. It labels root-cause hypotheses and requests the data needed to test them.
+- Both markets show a 1.5 percentage-point drop. UAE shows a within-segment decline. Saudi Arabia shows a shift in traffic mix and a gap in local playbook coverage.
 
-## Run checks
+See the [five-minute walkthrough](docs/demo.md), [evaluation](docs/evaluation.md), and [Azure interfaces](docs/azure.md).
+
+## Checks
 
 ```sh
 python -m unittest discover -s tests -v
+python -m payments_consulting.evaluation
+python -m payments_consulting.evaluation --live
 ```
 
-See the [evaluation plan](docs/evaluation.md) for demo cases and expected behavior.
+The last command requires the configured model. The other checks use local data and a scripted planner.
