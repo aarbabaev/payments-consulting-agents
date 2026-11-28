@@ -22,7 +22,9 @@ On macOS or Linux, use `.venv/bin/python` for the last two commands. Open the lo
 - The brief cites calculation records and retrieved excerpts. It labels root-cause hypotheses and requests the data needed to test them.
 - Both markets show a 1.5 percentage-point drop. UAE shows a within-segment decline. Saudi Arabia shows a shift in traffic mix and a gap in local playbook coverage.
 
-See the [five-minute walkthrough](docs/demo.md), [evaluation](docs/evaluation.md), and [Azure interfaces](docs/azure.md).
+To try the full flow, run the default UAE case with the model, expand the SQL and retrieval events, then open a citation in the brief. Switch to Saudi Arabia to see how the diagnosis and source coverage change.
+
+See the [evaluation](docs/evaluation.md) and [Azure interfaces](docs/azure.md).
 
 ## Checks
 

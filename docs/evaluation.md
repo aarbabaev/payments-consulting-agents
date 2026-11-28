@@ -29,4 +29,4 @@ With the model provider configured as shown in the README:
 python -m payments_consulting.evaluation --live
 ```
 
-This adds a live-model row for each market. Model-selected queries can vary across runs, so repeat this evaluation before the interview and inspect the tool calls alongside the results. For a live demonstration, open an original cited excerpt and confirm that it supports the recommendation. Review the hypotheses and data requests before treating the brief as client-facing.
+This adds a live-model row for each market. Model-selected queries can vary across runs. Review the tool calls, then compare each recommendation with its cited excerpt.
