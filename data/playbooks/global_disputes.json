@@ -1,0 +1,11 @@
+{
+  "id": "PB-GLOBAL-002",
+  "title": "Merchant dispute operations assessment",
+  "market": "GLOBAL",
+  "synthetic": true,
+  "topics": ["dispute", "disputes", "chargeback", "chargebacks", "representment"],
+  "excerpt": "Synthetic training playbook. Compare dispute volumes, reason categories, and response outcomes across the same reporting period and merchant cohort.",
+  "actions": [
+    "Request aggregate dispute count, response outcome, and resolution time by merchant cohort."
+  ]
+}

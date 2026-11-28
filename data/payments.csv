@@ -1,0 +1,17 @@
+market,period,segment,attempts,approvals
+UAE,2026-09,domestic-tokenized,4000,3800
+UAE,2026-09,domestic-standard,4000,3600
+UAE,2026-09,cross-border-tokenized,1000,890
+UAE,2026-09,cross-border-standard,1000,800
+UAE,2026-10,domestic-tokenized,4000,3800
+UAE,2026-10,domestic-standard,4000,3600
+UAE,2026-10,cross-border-tokenized,1000,890
+UAE,2026-10,cross-border-standard,1000,650
+KSA,2026-09,domestic-tokenized,4000,3800
+KSA,2026-09,domestic-standard,4000,3600
+KSA,2026-09,cross-border-tokenized,1000,890
+KSA,2026-09,cross-border-standard,1000,800
+KSA,2026-10,domestic-tokenized,3000,2850
+KSA,2026-10,domestic-standard,4000,3600
+KSA,2026-10,cross-border-tokenized,1000,890
+KSA,2026-10,cross-border-standard,2000,1600

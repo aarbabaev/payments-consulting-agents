@@ -1,0 +1,12 @@
+{
+  "id": "PB-GLOBAL-001",
+  "title": "Issuer approval-rate diagnostic methodology",
+  "market": "GLOBAL",
+  "synthetic": true,
+  "topics": ["approval", "decline", "ecommerce", "issuer", "authorization", "cross-border"],
+  "excerpt": "Synthetic training playbook. Define approval rate as approved authorization attempts divided by all authorization attempts in scope. Keep period, channel, population, and retry handling consistent.",
+  "actions": [
+    "Confirm the metric definition, included traffic, and treatment of authorization retries.",
+    "Track approval-rate change, attempt volume, and fraud-loss rate for the pilot cohort."
+  ]
+}

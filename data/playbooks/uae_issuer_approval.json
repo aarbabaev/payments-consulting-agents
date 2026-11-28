@@ -1,0 +1,12 @@
+{
+  "id": "PB-UAE-001",
+  "title": "UAE issuer e-commerce approval diagnostics",
+  "market": "UAE",
+  "synthetic": true,
+  "topics": ["approval", "decline", "ecommerce", "issuer", "authorization", "cross-border"],
+  "excerpt": "Synthetic training playbook. Compare month-over-month shifts by domestic versus cross-border traffic, merchant category, authentication result, and normalized authorization response group. Volume and mix shifts can produce a change in the overall approval rate.",
+  "actions": [
+    "Request aggregated attempts and approvals by period, cross-border flag, merchant category, authentication outcome, and normalized decline group.",
+    "Review the largest contributing segment with the issuer before selecting a pilot intervention."
+  ]
+}
