@@ -11,7 +11,7 @@ from threading import Thread
 from urllib.parse import parse_qs
 from wsgiref.simple_server import WSGIServer, make_server
 
-from .diagnosis import diagnose
+from .diagnosis import BANKS, diagnose
 from .playbook import retrieve
 
 
@@ -25,8 +25,11 @@ class DashboardServer(ThreadingMixIn, WSGIServer):
     daemon_threads = True
 
 
-def render(market: str, question: str) -> str:
-    diagnosis = diagnose(DATA / "payments.csv", market=market)
+PERIODS = tuple(f"2026-{month:02d}" for month in range(2, 13))
+
+
+def render(market: str, question: str, bank: str = "", end_period: str = "") -> str:
+    diagnosis = diagnose(DATA / "payments.csv", market=market, bank=bank, end_period=end_period)
     playbook = retrieve(question, market, DATA / "playbooks")
     options = "".join(
         f'<option value="{code}"{" selected" if code == market else ""}>{name}</option>'
@@ -49,6 +52,19 @@ def render(market: str, question: str) -> str:
         for item in playbook["sources"]
     )
     gaps = "".join(f"<p class='gap'>{escape(gap)}</p>" for gap in playbook["gaps"])
+    banks = "".join(
+        f'<option value="{issuer}"{" selected" if issuer == bank else ""}>{issuer}</option>'
+        for identifiers in BANKS.values() for issuer in identifiers
+    )
+    periods = "".join(
+        f'<option{" selected" if period == end_period else ""}>{period}</option>'
+        for period in PERIODS
+    )
+    trend = "".join(
+        f"<tr><th>{item['period']}</th><td>{item['attempts']:,}</td>"
+        f"<td>{item['approvals']:,}</td><td>{item['rate_pct']:.2f}%</td></tr>"
+        for item in diagnosis["monthly"]
+    )
     return f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Payments Consulting Agents</title>
@@ -69,6 +85,8 @@ li, details {{ margin-bottom: 10px }} a {{ color: #134f8f }} .gap {{ color: #824
 </style>
 <main><h1>Payments Consulting Agents</h1><p>Synthetic issuer data and training playbooks</p>
 <form method="get"><label>Market<select name="market">{options}</select></label>
+<label>Issuer<select name="bank"><option value="">All issuers</option>{banks}</select></label>
+<label>Comparison month<select name="end_period"><option value="">Latest</option>{periods}</select></label>
 <label class="question">Consulting question<input name="question" maxlength="300" value="{escape(question)}" required></label>
 <button data-mode="baseline">Run baseline</button><button data-mode="agent">Run with model</button></form>
 <section id="run" hidden><h2>Execution</h2><p id="status" role="status"></p><div id="trace"></div></section>
@@ -78,13 +96,16 @@ li, details {{ margin-bottom: 10px }} a {{ color: #134f8f }} .gap {{ color: #824
 <div class="table"><table><thead><tr><th scope="col">Segment</th><th scope="col">Rate effect (pp)</th>
 <th scope="col">Mix effect (pp)</th><th scope="col">Contribution (pp)</th></tr></thead>
 <tbody>{rows}</tbody></table></div><p>Data source · {escape(diagnosis['source'])}</p></section>
+<section><h2>Monthly approval rates</h2><div class="table"><table>
+<thead><tr><th>Month</th><th>Attempts</th><th>Approvals</th><th>Approval rate</th></tr></thead>
+<tbody>{trend}</tbody></table></div></section>
 <section><h2>Recommended investigation</h2>{gaps}
 {('<ul>' + actions + '</ul>') if actions else '<p>No playbook actions available.</p>'}
 {sources}</section></div></main><script src="/dashboard.js" defer></script></html>"""
 
 
-def run_events(market: str, question: str, mode: str, *, retriever=None):
-    from .brief import build_brief, verify_brief
+def run_events(market: str, question: str, mode: str, *, retriever=None, bank="", end_period=""):
+    from .brief import build_brief, synthesize_answer, verify_brief
 
     messages: Queue = Queue()
 
@@ -97,16 +118,27 @@ def run_events(market: str, question: str, mode: str, *, retriever=None):
                 result = run_agent(
                     question, market, DATA, planner_from_env(),
                     retriever=retriever,
+                    bank=bank, end_period=end_period,
                     on_event=lambda event: messages.put({"kind": "trace", "value": event}),
                 )
                 diagnosis, playbook = result["diagnosis"], result["playbook"]
             else:
-                diagnosis = diagnose(DATA / "payments.csv", market=market)
+                diagnosis = diagnose(DATA / "payments.csv", market=market, bank=bank, end_period=end_period)
                 playbook = retrieve(question, market, DATA / "playbooks")
             brief = build_brief(diagnosis, playbook)
             if verify_brief(brief, diagnosis, playbook):
                 raise ValueError("Brief evidence verification failed.")
-            messages.put({"kind": "result", "value": brief})
+            output = {**brief, "monthly": diagnosis["monthly"]}
+            if mode == "agent":
+                from .adapters import completion_from_env
+
+                messages.put({"kind": "status", "value": "Generating an answer from the retrieved evidence…"})
+                try:
+                    output["answer"] = [synthesize_answer(question, brief, completion_from_env())]
+                except (ValueError, OSError, KeyError, TypeError):
+                    logging.exception("Generated answer unavailable")
+                    output["answer_warning"] = "Generated answer unavailable. The verified factual brief is below."
+            messages.put({"kind": "result", "value": output})
         except Exception:
             logging.exception("Dashboard run failed")
             messages.put({"kind": "error", "value": "The run could not finish. Check the model configuration or try the baseline."})
@@ -130,11 +162,15 @@ def application(environ, start_response, *, retriever=None):
     market = params.get("market", ["UAE"])[0]
     question = params.get("question", [DEFAULT_QUESTION])[0][:300].strip() or DEFAULT_QUESTION
     market = market if market in MARKETS else "UAE"
+    bank = params.get("bank", [""])[0]
+    bank = bank if bank in BANKS[market] else ""
+    end_period = params.get("end_period", [""])[0]
+    end_period = end_period if end_period in PERIODS else ""
     if path == "/run":
         mode = params.get("mode", ["baseline"])[0]
         start_response("200 OK", [("Content-Type", "application/x-ndjson"), ("Cache-Control", "no-store")])
-        return run_events(market, question, mode, retriever=retriever)
-    page = render(market, question)
+        return run_events(market, question, mode, retriever=retriever, bank=bank, end_period=end_period)
+    page = render(market, question, bank, end_period)
     start_response("200 OK", [("Content-Type", "text/html; charset=utf-8")])
     return [page.encode("utf-8")]
 

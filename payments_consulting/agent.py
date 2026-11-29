@@ -115,6 +115,8 @@ def run_agent(
     *,
     retriever: Retriever | None = None,
     on_event: Callable[[ToolEvent], None] | None = None,
+    bank: str = "",
+    end_period: str = "",
 ) -> AgentResult:
     """Let the planner choose a bounded sequence of local evidence tools."""
     from langgraph.graph import END, START, StateGraph
@@ -125,7 +127,7 @@ def run_agent(
         raise ValueError("The consulting question must contain between 1 and 300 characters.")
     market = market.strip()
     market = MARKET_ALIASES.get(market.casefold(), market.upper())
-    diagnosis = diagnose(data_dir / "payments.csv", market=market)
+    diagnosis = diagnose(data_dir / "payments.csv", market=market, bank=bank, end_period=end_period)
     overview = {key: value for key, value in diagnosis.items() if key not in {"findings", "summary"}}
 
     def plan(state: _State) -> dict[str, ToolDecision]:
@@ -162,12 +164,29 @@ def run_agent(
             result = _sql_breakdown(diagnosis, argument)
         else:
             argument = argument or question
+            if any(event["tool"] == tool and event["argument"].casefold() == argument.casefold()
+                   for event in state["events"]):
+                raise ValueError("Planner repeated an identical search.")
             result = (
                 retriever(argument, market)
                 if retriever is not None
                 else retrieve(argument, market, data_dir / "playbooks")
             )
-            update["playbook"] = result
+            previous = state["playbook"]
+            if previous is None:
+                update["playbook"] = result
+            else:
+                sources = {source["id"]: source for source in [*previous["sources"], *result["sources"]]}
+                actions = {(item["source_id"], item["action"]): item
+                           for item in [*previous["actions"], *result["actions"]]}
+                local = any(source["market"] == market for source in sources.values())
+                update["playbook"] = {
+                    "market": market,
+                    "sources": list(sources.values()),
+                    "actions": list(actions.values()),
+                    "status": "market_evidence" if local else "global_only" if sources else "no_evidence",
+                    "gaps": [] if local else previous["gaps"] if previous["sources"] else result["gaps"],
+                }
         event: ToolEvent = {
             "id": f"step-{len(state['events']) + 1}",
             "tool": tool,

@@ -1,0 +1,11 @@
+{
+  "id": "PB-GLOBAL-003",
+  "title": "Authentication and response-code investigation",
+  "market": "GLOBAL",
+  "synthetic": true,
+  "topics": ["authentication", "response-code", "response codes", "timeouts", "issuer challenge"],
+  "excerpt": "Synthetic training playbook. Compare authentication outcomes and normalized response codes for matched traffic. Separate technical timeouts from issuer decisions before prioritizing an intervention.",
+  "actions": [
+    "Request monthly aggregates by authentication outcome and normalized response code for the affected segment."
+  ]
+}

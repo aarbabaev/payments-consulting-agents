@@ -4,6 +4,19 @@ const status = document.querySelector("#status");
 const trace = document.querySelector("#trace");
 const brief = document.querySelector("#brief");
 const claims = document.querySelector("#claims");
+const market = form.elements.market;
+const issuer = form.elements.bank;
+
+function syncIssuers() {
+    for (const option of issuer.options) {
+        option.hidden = Boolean(option.value) && !option.value.startsWith(market.value + "-");
+        option.disabled = option.hidden;
+    }
+    if (issuer.selectedOptions[0]?.disabled) issuer.value = "";
+}
+
+market.addEventListener("change", syncIssuers);
+syncIssuers();
 
 function element(tag, value) {
     const node = document.createElement(tag);
@@ -13,7 +26,9 @@ function element(tag, value) {
 
 function showBrief(result) {
     claims.replaceChildren();
+    if (result.answer_warning) claims.append(element("p", result.answer_warning));
     const sections = {
+        answer: "Model synthesis",
         observations: "Observations", hypotheses: "Hypotheses",
         recommendations: "Recommendations", data_requests: "Data requests",
         kpis: "Pilot KPIs", gaps: "Evidence gaps",
@@ -35,6 +50,24 @@ function showBrief(result) {
             list.append(item);
         }
         claims.append(element("h3", title), list);
+    }
+    if (result.monthly?.length) {
+        const heading = element("h3", "Monthly approval rates");
+        const table = document.createElement("table");
+        const head = table.createTHead().insertRow();
+        for (const label of ["Month", "Attempts", "Approvals", "Approval rate"]) {
+            const cell = element("th", label);
+            cell.scope = "col";
+            head.append(cell);
+        }
+        const body = table.createTBody();
+        for (const row of result.monthly) {
+            const entry = body.insertRow();
+            for (const value of [row.period, row.attempts, row.approvals, row.rate_pct.toFixed(2) + "%"]) {
+                entry.append(element("td", value));
+            }
+        }
+        claims.append(heading, table);
     }
     claims.append(element("h3", "Sources"));
     for (const source of result.sources) {
@@ -80,6 +113,8 @@ form.addEventListener("submit", async (event) => {
                     );
                     trace.append(detail);
                     status.textContent = "Latest tool · " + event.tool;
+                } else if (message.kind === "status") {
+                    status.textContent = message.value;
                 } else if (message.kind === "result") {
                     showBrief(message.value);
                     status.textContent = "Brief verified.";

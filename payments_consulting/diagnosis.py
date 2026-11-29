@@ -6,6 +6,10 @@ from collections import defaultdict
 from pathlib import Path
 from typing import TypedDict
 
+BANKS = {
+    "UAE": ("UAE-01", "UAE-02", "UAE-03"),
+    "KSA": ("KSA-01", "KSA-02", "KSA-03"),
+}
 
 class SegmentFinding(TypedDict):
     segment: str
@@ -23,6 +27,8 @@ class SegmentFinding(TypedDict):
 class Diagnosis(TypedDict):
     summary: str
     market: str
+    bank: str
+    monthly: list[dict[str, str | int | float]]
     prior_period: str
     current_period: str
     prior_attempts: int
@@ -36,8 +42,10 @@ class Diagnosis(TypedDict):
     source: str
 
 
-def diagnose(csv_path: str | Path, *, market: str = "UAE") -> Diagnosis:
-    """Compare the latest two available months for a market.
+def diagnose(
+    csv_path: str | Path, *, market: str = "UAE", bank: str = "", end_period: str = ""
+) -> Diagnosis:
+    """Compare two months and return monthly history for a market or issuer.
 
     Each segment contributes a within-segment rate effect and a change in its
     share of attempts. Their sum across segments equals the overall rate change
@@ -47,6 +55,7 @@ def diagnose(csv_path: str | Path, *, market: str = "UAE") -> Diagnosis:
     path = Path(csv_path)
     market = market.strip().upper()
     periods: dict[str, dict[str, tuple[int, int]]] = defaultdict(dict)
+    seen = set()
     with path.open(newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file)
         required = {"market", "period", "segment", "attempts", "approvals"}
@@ -54,6 +63,9 @@ def diagnose(csv_path: str | Path, *, market: str = "UAE") -> Diagnosis:
             raise ValueError("Payment data must include market, period, segment, attempts and approvals.")
         for row in reader:
             if (row["market"] or "").strip().upper() != market:
+                continue
+            bank_id = (row.get("bank") or "").strip()
+            if bank and bank_id != bank:
                 continue
             period = (row["period"] or "").strip()
             segment = (row["segment"] or "").strip()
@@ -64,13 +76,19 @@ def diagnose(csv_path: str | Path, *, market: str = "UAE") -> Diagnosis:
                 raise ValueError(f"Invalid payment counts on line {reader.line_num}.") from error
             if not re.fullmatch(r"[1-9][0-9]{3}-(0[1-9]|1[0-2])", period) or not segment:
                 raise ValueError(f"Invalid period or segment on line {reader.line_num}.")
-            if not 0 <= approvals <= attempts or segment in periods[period]:
-                raise ValueError(f"Invalid counts or duplicate segment on line {reader.line_num}.")
-            periods[period][segment] = (attempts, approvals)
+            key = (bank_id, period, segment)
+            if not 0 <= approvals <= attempts or key in seen:
+                raise ValueError(f"Invalid counts or duplicate bank segment on line {reader.line_num}.")
+            seen.add(key)
+            count, approved = periods[period].get(segment, (0, 0))
+            periods[period][segment] = (count + attempts, approved + approvals)
 
-    if len(periods) < 2:
+    eligible = sorted(period for period in periods if not end_period or period <= end_period)
+    if end_period and end_period not in periods:
+        raise ValueError("No data for the selected month and bank scope.")
+    if len(eligible) < 2:
         raise ValueError(f"Need payment data for at least two periods in {market}.")
-    prior_period, current_period = sorted(periods)[-2:]
+    prior_period, current_period = eligible[-2:]
     prior, current = periods[prior_period], periods[current_period]
     prior_attempts = sum(attempts for attempts, _ in prior.values())
     current_attempts = sum(attempts for attempts, _ in current.values())
@@ -110,8 +128,9 @@ def diagnose(csv_path: str | Path, *, market: str = "UAE") -> Diagnosis:
     findings.sort(key=lambda finding: finding["contribution_pp"])
 
     change_pp = round(100 * (current_rate - prior_rate), 4)
+    scope = f"{market} issuer {bank}" if bank else market
     summary = (
-        f"{market} approval rate moved from {100 * prior_rate:.2f}% in {prior_period} "
+        f"{scope} approval rate moved from {100 * prior_rate:.2f}% in {prior_period} "
         f"to {100 * current_rate:.2f}% in {current_period} ({change_pp:+.2f} pp)."
     )
     if findings[0]["contribution_pp"] < 0:
@@ -119,9 +138,21 @@ def diagnose(csv_path: str | Path, *, market: str = "UAE") -> Diagnosis:
             f" The largest negative contribution was {findings[0]['segment']} "
             f"({findings[0]['contribution_pp']:+.2f} pp)."
         )
+    monthly = []
+    for period in eligible:
+        attempts, approvals = map(sum, zip(*periods[period].values()))
+        if attempts:
+            monthly.append({
+                "period": period,
+                "attempts": attempts,
+                "approvals": approvals,
+                "rate_pct": round(100 * approvals / attempts, 4),
+            })
     return {
         "summary": summary,
         "market": market,
+        "bank": bank,
+        "monthly": monthly,
         "prior_period": prior_period,
         "current_period": current_period,
         "prior_attempts": prior_attempts,

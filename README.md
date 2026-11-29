@@ -18,8 +18,9 @@ On macOS or Linux, use `.venv/bin/python` for the last two commands. Open the lo
 
 ## What the demo shows
 
-- LangGraph gives the planner a limited set of tools for parameterized SQLite slice analysis and market-aware playbook retrieval. Tool calls and results appear live in the dashboard.
-- The brief cites calculation records and retrieved excerpts. It labels root-cause hypotheses and requests the data needed to test them.
+- The synthetic dataset covers January through December 2026. It contains four payment segments for each of six fictional issuers across the UAE and Saudi Arabia. Select an issuer or aggregate the market, and optionally select the comparison month. The service compares that month with the preceding available month and shows the monthly history through the selected month.
+- LangGraph gives the planner a limited set of tools for parameterized SQLite slice analysis and market-aware playbook retrieval. The model reads retrieved excerpts and can make one follow-up search with a revised query. Tool calls and results appear live in the dashboard.
+- The model synthesizes a qualitative answer from calculation records and source excerpts. Python checks its format and citation IDs. The factual brief independently preserves the exact figures, hypotheses, and evidence gaps.
 - Both markets show a 1.5 percentage-point drop. UAE shows a within-segment decline. Saudi Arabia shows a shift in traffic mix and a gap in local playbook coverage.
 
 To try the full flow, run the default UAE case with the model, expand the SQL and retrieval events, then open a citation in the brief. Switch to Saudi Arabia to see how the diagnosis and source coverage change.

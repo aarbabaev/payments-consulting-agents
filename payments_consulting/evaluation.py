@@ -65,7 +65,8 @@ def evaluate_market(market: str, planner: Planner | None = None) -> dict:
             else abs(mix_effect + 1.5) <= 0.001 and abs(rate_effect) <= 0.001
         ),
         "applicable_sources": (
-            {source["id"] for source in playbook["sources"]} == EXPECTED_SOURCES[market]
+            EXPECTED_SOURCES[market] <= {source["id"] for source in playbook["sources"]}
+            and all(source["market"] in {market, "GLOBAL"} for source in playbook["sources"])
         ),
         "local_coverage": (
             playbook["status"] == "market_evidence"

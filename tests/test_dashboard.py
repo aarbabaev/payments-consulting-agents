@@ -17,9 +17,16 @@ class DashboardTests(unittest.TestCase):
             {"tool": "search_playbooks", "argument": ""},
             {"tool": "finish", "argument": ""},
         ])
-        with patch("payments_consulting.adapters.planner_from_env", return_value=lambda _: next(choices)):
+        with (
+            patch("payments_consulting.adapters.planner_from_env", return_value=lambda _: next(choices)),
+            patch("payments_consulting.adapters.completion_from_env", return_value=lambda *args, **kwargs: {
+                "text": "Investigate the decline in cross-border approvals.",
+                "citations": ["CALC-SEGMENT"],
+            }),
+        ):
             messages = [json.loads(line) for line in run_events("UAE", DEFAULT_QUESTION, "agent")]
-        self.assertEqual([message["kind"] for message in messages], ["trace", "trace", "result"])
+        self.assertEqual([message["kind"] for message in messages], ["trace", "trace", "status", "result"])
         self.assertEqual(messages[0]["value"]["tool"], "segment_breakdown")
         self.assertEqual(messages[1]["value"]["tool"], "search_playbooks")
-        self.assertEqual(messages[2]["value"]["market"], "UAE")
+        self.assertEqual(messages[-1]["value"]["market"], "UAE")
+        self.assertEqual(messages[-1]["value"]["answer"][0]["citations"], ["CALC-SEGMENT"])
