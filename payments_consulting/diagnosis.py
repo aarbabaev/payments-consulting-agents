@@ -7,8 +7,16 @@ from pathlib import Path
 from typing import TypedDict
 
 BANKS = {
-    "UAE": ("UAE-01", "UAE-02", "UAE-03"),
-    "KSA": ("KSA-01", "KSA-02", "KSA-03"),
+    "UAE": {
+        "UAE-01": "Dubai Dune Bank",
+        "UAE-02": "Abu Dhabi Pearl Bank",
+        "UAE-03": "Sharjah Sandstone Bank",
+    },
+    "KSA": {
+        "KSA-01": "Riyadh Wadi Bank",
+        "KSA-02": "Jeddah Coral Bank",
+        "KSA-03": "Najd Meridian Bank",
+    },
 }
 
 class SegmentFinding(TypedDict):
@@ -28,6 +36,7 @@ class Diagnosis(TypedDict):
     summary: str
     market: str
     bank: str
+    bank_name: str
     monthly: list[dict[str, str | int | float]]
     prior_period: str
     current_period: str
@@ -128,7 +137,8 @@ def diagnose(
     findings.sort(key=lambda finding: finding["contribution_pp"])
 
     change_pp = round(100 * (current_rate - prior_rate), 4)
-    scope = f"{market} issuer {bank}" if bank else market
+    bank_name = BANKS.get(market, {}).get(bank, bank)
+    scope = bank_name or market
     summary = (
         f"{scope} approval rate moved from {100 * prior_rate:.2f}% in {prior_period} "
         f"to {100 * current_rate:.2f}% in {current_period} ({change_pp:+.2f} pp)."
@@ -152,6 +162,7 @@ def diagnose(
         "summary": summary,
         "market": market,
         "bank": bank,
+        "bank_name": bank_name,
         "monthly": monthly,
         "prior_period": prior_period,
         "current_period": current_period,

@@ -42,7 +42,7 @@ def build_brief(diagnosis: Diagnosis, playbook: Mapping[str, Any]) -> Brief:
 
     approval_source = "CALC-APPROVAL"
     segment_source = "CALC-SEGMENT"
-    scope = f"{market} issuer {diagnosis['bank']}" if diagnosis.get("bank") else market
+    scope = diagnosis["bank_name"] or market
     approval_observation = (
         f"{scope} approval rate moved from {diagnosis['prior_rate_pct']:.2f}% "
         f"in {diagnosis['prior_period']} to {diagnosis['current_rate_pct']:.2f}% "

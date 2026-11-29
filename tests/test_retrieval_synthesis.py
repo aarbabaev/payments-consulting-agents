@@ -27,6 +27,7 @@ class YearlyDataTests(unittest.TestCase):
         result = diagnose(DATA / "payments.csv", market="UAE", bank="UAE-02", end_period="2026-07")
         self.assertEqual((result["bank"], result["prior_period"], result["current_period"]),
                          ("UAE-02", "2026-06", "2026-07"))
+        self.assertIn("Abu Dhabi Pearl Bank", result["summary"])
         self.assertEqual(len(result["monthly"]), 7)
 
 

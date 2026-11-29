@@ -53,8 +53,8 @@ def render(market: str, question: str, bank: str = "", end_period: str = "") -> 
     )
     gaps = "".join(f"<p class='gap'>{escape(gap)}</p>" for gap in playbook["gaps"])
     banks = "".join(
-        f'<option value="{issuer}"{" selected" if issuer == bank else ""}>{issuer}</option>'
-        for identifiers in BANKS.values() for issuer in identifiers
+        f'<option value="{issuer}"{" selected" if issuer == bank else ""}>{escape(name)}</option>'
+        for issuers in BANKS.values() for issuer, name in issuers.items()
     )
     periods = "".join(
         f'<option{" selected" if period == end_period else ""}>{period}</option>'
@@ -83,7 +83,7 @@ pre {{ white-space: pre-wrap; overflow-wrap: anywhere; background: #f1f5fa; padd
 td, th {{ text-align: left; border-bottom: 1px solid #dce4ed; padding: 9px }}
 li, details {{ margin-bottom: 10px }} a {{ color: #134f8f }} .gap {{ color: #824205 }}
 </style>
-<main><h1>Payments Consulting Agents</h1><p>Synthetic issuer data and training playbooks</p>
+<main><h1>Payments Consulting Agents</h1><p>Fictional issuers, synthetic payment data, and training playbooks</p>
 <form method="get"><label>Market<select name="market">{options}</select></label>
 <label>Issuer<select name="bank"><option value="">All issuers</option>{banks}</select></label>
 <label>Comparison month<select name="end_period"><option value="">Latest</option>{periods}</select></label>
