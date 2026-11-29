@@ -1,0 +1,9 @@
+{
+  "id": "PB-CARD-003",
+  "title": "Credit history and obligations review",
+  "market": "GLOBAL",
+  "synthetic": true,
+  "topics": ["history", "inquiries", "delinquent", "obligations", "bureau", "affordability"],
+  "excerpt": "Synthetic consulting playbook. Compare reason-code frequencies and application mix over time. Check for reporting or reason-code mapping changes before drawing conclusions.",
+  "actions": ["Compare aggregate credit history and obligation reason counts across stable cohorts and policy periods."]
+}

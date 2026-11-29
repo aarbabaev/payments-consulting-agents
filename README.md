@@ -27,6 +27,12 @@ To try the full flow, run the default UAE case with the model, expand the SQL an
 
 See the [evaluation](docs/evaluation.md) and [Azure interfaces](docs/azure.md).
 
+## Credit card applications
+
+The **Credit card applications** scenario includes monthly application funnels and principal decline reasons for all six fictional issuers, three channels, and January–December 2026. Its approval rate uses completed decisions as the denominator. Pending and withdrawn cases are tracked separately. Each synthetic decline has one principal reason, and reason counts reconcile to declines in every issuer-month-channel group. Reason labels were adapted from the [CFPB's public sample credit decision forms](https://www.consumerfinance.gov/rules-policy/regulations/1002/c/) for the synthetic dataset.
+
+Try **Dubai Dune Bank** for December. The portfolio approval rate falls from 64% to 56.2%, with the decline concentrated in the mobile app. The agent can inspect channel counts and recorded reasons, retrieve application-specific playbooks, and generate a cited answer.
+
 ## Checks
 
 ```sh

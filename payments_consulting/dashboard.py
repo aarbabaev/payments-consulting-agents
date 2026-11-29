@@ -12,6 +12,7 @@ from urllib.parse import parse_qs
 from wsgiref.simple_server import WSGIServer, make_server
 
 from .baseline import run_baseline
+from .cards import QUESTION as CARD_QUESTION, run_card_case
 from .diagnosis import BANKS
 
 
@@ -28,7 +29,7 @@ class DashboardServer(ThreadingMixIn, WSGIServer):
 PERIODS = tuple(f"2026-{month:02d}" for month in range(2, 13))
 
 
-def render(market: str, question: str, bank: str = "", end_period: str = "") -> str:
+def render(market: str, question: str, bank: str = "", end_period: str = "", scenario: str = "payments") -> str:
     diagnosis, playbook, _ = run_baseline(question, market, DATA, bank=bank, end_period=end_period)
     options = "".join(
         f'<option value="{code}"{" selected" if code == market else ""}>{name}</option>'
@@ -83,14 +84,17 @@ td, th {{ text-align: left; border-bottom: 1px solid #dce4ed; padding: 9px }}
 li, details {{ margin-bottom: 10px }} a {{ color: #134f8f }} .gap {{ color: #824205 }}
 </style>
 <main><h1>Payments Consulting Agents</h1><p>Fictional issuers, synthetic payment data, and training playbooks</p>
-<form method="get"><label>Market<select name="market">{options}</select></label>
+<form method="get" data-payment-question="{escape(DEFAULT_QUESTION)}" data-card-question="{escape(CARD_QUESTION)}">
+<label>Scenario<select name="scenario"><option value="payments">Payment approvals</option>
+<option value="cards"{" selected" if scenario == "cards" else ""}>Credit card applications</option></select></label>
+<label>Market<select name="market">{options}</select></label>
 <label>Issuer<select name="bank"><option value="">All issuers</option>{banks}</select></label>
 <label>Comparison month<select name="end_period"><option value="">Latest</option>{periods}</select></label>
 <label class="question">Consulting question<input name="question" maxlength="300" value="{escape(question)}" required></label>
 <button data-mode="baseline">Run baseline</button><button data-mode="agent">Run with model</button></form>
 <section id="run" hidden><h2>Execution</h2><p id="status" role="status"></p><div id="trace"></div></section>
 <section id="brief" hidden><h2>Client brief</h2><div id="claims"></div></section>
-<div id="baseline">
+<div id="baseline"{" hidden" if scenario == "cards" else ""}>
 <section><h2>Approval rate diagnosis</h2><p>{escape(diagnosis['summary'])}</p>
 <div class="table"><table><thead><tr><th scope="col">Segment</th><th scope="col">Rate effect (pp)</th>
 <th scope="col">Mix effect (pp)</th><th scope="col">Contribution (pp)</th></tr></thead>
@@ -103,14 +107,25 @@ li, details {{ margin-bottom: 10px }} a {{ color: #134f8f }} .gap {{ color: #824
 {sources}</section></div></main><script src="/dashboard.js" defer></script></html>"""
 
 
-def run_events(market: str, question: str, mode: str, *, retriever=None, bank="", end_period=""):
+def run_events(market: str, question: str, mode: str, *, retriever=None, bank="", end_period="", scenario="payments"):
     from .brief import build_brief, synthesize_answer, verify_brief
 
     messages: Queue = Queue()
 
     def work():
         try:
-            if mode == "agent":
+            if scenario == "cards":
+                planner = None
+                if mode == "agent":
+                    from .adapters import planner_from_env
+
+                    planner = planner_from_env()
+                brief = run_card_case(
+                    question, market, DATA, bank=bank, end_period=end_period, planner=planner,
+                    on_event=lambda event: messages.put({"kind": "trace", "value": event}),
+                )
+                output = dict(brief)
+            elif mode == "agent":
                 from .adapters import planner_from_env
                 from .agent import run_agent
 
@@ -126,9 +141,10 @@ def run_events(market: str, question: str, mode: str, *, retriever=None, bank=""
                 diagnosis, playbook, brief = run_baseline(
                     question, market, DATA, bank=bank, end_period=end_period,
                 )
-            if verify_brief(brief, diagnosis, playbook):
-                raise ValueError("Brief evidence verification failed.")
-            output = {**brief, "monthly": diagnosis["monthly"]}
+            if scenario != "cards":
+                if verify_brief(brief, diagnosis, playbook):
+                    raise ValueError("Brief evidence verification failed.")
+                output = {**brief, "monthly": diagnosis["monthly"]}
             if mode == "agent":
                 from .adapters import completion_from_env
 
@@ -160,7 +176,9 @@ def application(environ, start_response, *, retriever=None):
         return [b"Not found"]
     params = parse_qs(environ["QUERY_STRING"])
     market = params.get("market", ["UAE"])[0]
-    question = params.get("question", [DEFAULT_QUESTION])[0][:300].strip() or DEFAULT_QUESTION
+    scenario = "cards" if params.get("scenario", ["payments"])[0] == "cards" else "payments"
+    default_question = CARD_QUESTION if scenario == "cards" else DEFAULT_QUESTION
+    question = params.get("question", [default_question])[0][:300].strip() or default_question
     market = market if market in MARKETS else "UAE"
     bank = params.get("bank", [""])[0]
     bank = bank if bank in BANKS[market] else ""
@@ -169,8 +187,9 @@ def application(environ, start_response, *, retriever=None):
     if path == "/run":
         mode = params.get("mode", ["baseline"])[0]
         start_response("200 OK", [("Content-Type", "application/x-ndjson"), ("Cache-Control", "no-store")])
-        return run_events(market, question, mode, retriever=retriever, bank=bank, end_period=end_period)
-    page = render(market, question, bank, end_period)
+        return run_events(market, question, mode, retriever=retriever, bank=bank,
+                          end_period=end_period, scenario=scenario)
+    page = render(market, question, bank, end_period, scenario)
     start_response("200 OK", [("Content-Type", "text/html; charset=utf-8")])
     return [page.encode("utf-8")]
 

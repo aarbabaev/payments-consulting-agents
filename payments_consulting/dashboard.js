@@ -6,6 +6,18 @@ const brief = document.querySelector("#brief");
 const claims = document.querySelector("#claims");
 const market = form.elements.market;
 const issuer = form.elements.bank;
+const scenario = form.elements.scenario;
+const question = form.elements.question;
+const preview = document.querySelector("#baseline");
+
+scenario.addEventListener("change", () => {
+    if ([form.dataset.paymentQuestion, form.dataset.cardQuestion].includes(question.value)) {
+        question.value = scenario.value === "cards" ? form.dataset.cardQuestion : form.dataset.paymentQuestion;
+    }
+    preview.hidden = true;
+    run.hidden = true;
+    brief.hidden = true;
+});
 
 function syncIssuers() {
     for (const option of issuer.options) {
@@ -22,6 +34,29 @@ function element(tag, value) {
     const node = document.createElement(tag);
     node.textContent = value;
     return node;
+}
+
+function showTable(title, labels, rows) {
+    const table = document.createElement("table");
+    const head = table.createTHead().insertRow();
+    for (const label of labels) {
+        const cell = element("th", label);
+        cell.scope = "col";
+        head.append(cell);
+    }
+    const body = table.createTBody();
+    for (const values of rows) {
+        const row = body.insertRow();
+        for (const value of values) row.append(element("td", value));
+    }
+    const wrapper = document.createElement("div");
+    wrapper.className = "table";
+    wrapper.append(table);
+    claims.append(element("h3", title), wrapper);
+}
+
+function percent(value) {
+    return value == null ? "—" : value.toFixed(2) + "%";
 }
 
 function showBrief(result) {
@@ -52,22 +87,27 @@ function showBrief(result) {
         claims.append(element("h3", title), list);
     }
     if (result.monthly?.length) {
-        const heading = element("h3", "Monthly approval rates");
-        const table = document.createElement("table");
-        const head = table.createTHead().insertRow();
-        for (const label of ["Month", "Attempts", "Approvals", "Approval rate"]) {
-            const cell = element("th", label);
-            cell.scope = "col";
-            head.append(cell);
-        }
-        const body = table.createTBody();
-        for (const row of result.monthly) {
-            const entry = body.insertRow();
-            for (const value of [row.period, row.attempts, row.approvals, row.rate_pct.toFixed(2) + "%"]) {
-                entry.append(element("td", value));
-            }
-        }
-        claims.append(heading, table);
+        showTable("Monthly payment approval rates", ["Month", "Attempts", "Approvals", "Approval rate"],
+            result.monthly.map(row => [row.period, row.attempts, row.approvals, percent(row.rate_pct)]));
+    }
+    if (result.application_monthly) {
+        showTable("Monthly application funnel",
+            ["Month", "Approved", "Declined", "Pending", "Withdrawn", "Approval rate"],
+            result.application_monthly.map(row => [
+                row.period, row.approved, row.declined, row.pending, row.withdrawn, percent(row.rate_pct),
+            ]));
+        showTable("Application channels", ["Channel", "Prior approval rate", "Current approval rate", "Contribution (pp)"],
+            result.channels.map(row => [
+                row.channel, percent(row.prior_rate_pct), percent(row.current_rate_pct), row.contribution_pp.toFixed(2),
+            ]));
+        showTable("Decline reasons · " + result.reason_scope,
+            ["Reason", "Prior count", "Current count", "Change", "Prior share", "Current share"],
+            result.decline_reasons.map(row => [
+                row.reason, row.prior, row.current, row.change, percent(row.prior_share_pct), percent(row.current_share_pct),
+            ]));
+        showTable("Decline reasons across all channels · " + result.reason_period,
+            ["Reason", "Count", "Share of declines"],
+            result.year_reasons.map(row => [row.reason, row.count, percent(row.share_pct)]));
     }
     claims.append(element("h3", "Sources"));
     for (const source of result.sources) {
@@ -86,10 +126,11 @@ form.addEventListener("submit", async (event) => {
     query.set("mode", mode);
     const buttons = [...form.querySelectorAll("button")];
     for (const button of buttons) button.disabled = true;
+    scenario.disabled = true;
     trace.replaceChildren();
     run.hidden = false;
     brief.hidden = true;
-    document.querySelector("#baseline").hidden = true;
+    preview.hidden = true;
     status.textContent = mode === "agent" ? "Waiting for the model to select a tool…" : "Running baseline…";
     let finished = false;
     try {
@@ -117,7 +158,7 @@ form.addEventListener("submit", async (event) => {
                     status.textContent = message.value;
                 } else if (message.kind === "result") {
                     showBrief(message.value);
-                    status.textContent = "Brief verified.";
+                    status.textContent = "Brief ready.";
                     finished = true;
                 } else if (message.kind === "error") {
                     status.textContent = message.value;
@@ -130,5 +171,6 @@ form.addEventListener("submit", async (event) => {
         status.textContent = "The run was interrupted. Try again or run the baseline.";
     } finally {
         for (const button of buttons) button.disabled = false;
+        scenario.disabled = false;
     }
 });

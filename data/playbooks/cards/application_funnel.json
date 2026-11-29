@@ -1,0 +1,9 @@
+{
+  "id": "PB-CARD-001",
+  "title": "Credit card application funnel diagnostics",
+  "market": "GLOBAL",
+  "synthetic": true,
+  "topics": ["credit", "card", "application", "applications", "approval", "decline", "channel"],
+  "excerpt": "Synthetic consulting playbook. Compare approvals among completed decisions by channel. Show pending and withdrawn applications separately. Compare recorded principal decline reasons before investigating potential process changes.",
+  "actions": ["Compare final decisions, pending volume, and withdrawals across channels and reporting periods."]
+}

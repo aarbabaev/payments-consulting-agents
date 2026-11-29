@@ -1,0 +1,9 @@
+{
+  "id": "PB-CARD-002",
+  "title": "Income verification investigation",
+  "market": "GLOBAL",
+  "synthetic": true,
+  "topics": ["income", "verify", "verification", "unverified", "payroll", "documents"],
+  "excerpt": "Synthetic consulting playbook. Separate missing evidence, document quality, and verification service failures. Compare those categories before and after process changes using matched applicant cohorts.",
+  "actions": ["Request aggregate verification outcomes and document-processing failure counts by channel and week."]
+}

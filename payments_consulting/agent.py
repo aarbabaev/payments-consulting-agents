@@ -10,7 +10,7 @@ from .diagnosis import Diagnosis, diagnose
 from .playbook import MARKET_ALIASES, retrieve
 
 
-ToolName = Literal["segment_breakdown", "search_playbooks", "finish"]
+ToolName = Literal["segment_breakdown", "channel_breakdown", "decline_reasons", "search_playbooks", "finish"]
 MAX_TOOL_CALLS = 6
 
 
@@ -21,7 +21,7 @@ class ToolDecision(TypedDict):
 
 class ToolEvent(TypedDict):
     id: str
-    tool: Literal["segment_breakdown", "search_playbooks"]
+    tool: Literal["segment_breakdown", "channel_breakdown", "decline_reasons", "search_playbooks"]
     argument: str
     result: dict[str, Any]
 
@@ -119,8 +119,6 @@ def run_agent(
     end_period: str = "",
 ) -> AgentResult:
     """Let the planner choose a bounded sequence of local evidence tools."""
-    from langgraph.graph import END, START, StateGraph
-
     data_dir = Path(data_dir)
     question = question.strip()
     if not question or len(question) > 300:
@@ -129,6 +127,21 @@ def run_agent(
     market = MARKET_ALIASES.get(market.casefold(), market.upper())
     diagnosis = diagnose(data_dir / "payments.csv", market=market, bank=bank, end_period=end_period)
     overview = {key: value for key, value in diagnosis.items() if key not in {"findings", "summary"}}
+    events, playbook = run_investigation(
+        question, market, overview, planner,
+        {"segment_breakdown": lambda prefix: _sql_breakdown(diagnosis, prefix)},
+        retriever if retriever is not None else lambda query, scope: retrieve(query, scope, data_dir / "playbooks"),
+        on_event,
+    )
+    return {"diagnosis": diagnosis, "playbook": playbook, "events": events}
+
+
+def run_investigation(question, market, overview, planner, tools, retriever, on_event=None):
+    from langgraph.graph import END, START, StateGraph
+
+    question = question.strip()
+    if not question or len(question) > 300:
+        raise ValueError("The consulting question must contain between 1 and 300 characters.")
 
     def plan(state: _State) -> dict[str, ToolDecision]:
         decision = planner({
@@ -140,18 +153,16 @@ def run_agent(
         })
         tool = decision.get("tool")
         argument = decision.get("argument")
-        if tool not in ("segment_breakdown", "search_playbooks", "finish"):
+        if tool not in (*tools, "search_playbooks", "finish"):
             raise ValueError("Planner selected an unknown tool.")
         if not isinstance(argument, str) or len(argument) > 300:
             raise ValueError("Planner must supply a tool argument of at most 300 characters.")
         if tool == "finish":
             searched = state["playbook"] is not None
-            has_rows = any(
-                event["tool"] == "segment_breakdown" and event["result"]["rows"]
-                for event in state["events"]
-            )
-            if not searched or not has_rows:
-                raise ValueError("Planner must retrieve playbooks and a populated segment breakdown before finishing.")
+            populated = {event["tool"] for event in state["events"]
+                         if event["tool"] in tools and event["result"]["rows"]}
+            if not searched or not set(tools) <= populated:
+                raise ValueError("Planner must retrieve playbooks and the required data before finishing.")
         elif len(state["events"]) >= MAX_TOOL_CALLS:
             raise ValueError("Planner exceeded the investigation's tool-call limit.")
         return {"decision": {"tool": tool, "argument": argument.strip()}}
@@ -160,18 +171,14 @@ def run_agent(
         tool = state["decision"]["tool"]
         argument = state["decision"]["argument"]
         update: dict[str, Any] = {}
-        if tool == "segment_breakdown":
-            result = _sql_breakdown(diagnosis, argument)
+        if tool in tools:
+            result = tools[tool](argument)
         else:
             argument = argument or question
             if any(event["tool"] == tool and event["argument"].casefold() == argument.casefold()
                    for event in state["events"]):
                 raise ValueError("Planner repeated an identical search.")
-            result = (
-                retriever(argument, market)
-                if retriever is not None
-                else retrieve(argument, market, data_dir / "playbooks")
-            )
+            result = retriever(argument, market)
             previous = state["playbook"]
             if previous is None:
                 update["playbook"] = result
@@ -212,4 +219,4 @@ def run_agent(
         {"question": question, "market": market, "diagnosis": overview, "playbook": None, "events": []},
         config={"recursion_limit": 2 * MAX_TOOL_CALLS + 3},
     )
-    return {"diagnosis": diagnosis, "playbook": final["playbook"], "events": final["events"]}
+    return final["events"], final["playbook"]
