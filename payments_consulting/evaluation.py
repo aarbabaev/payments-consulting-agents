@@ -8,9 +8,8 @@ from pathlib import Path
 from time import perf_counter
 
 from .agent import AgentContext, Planner, ToolDecision, run_agent
+from .baseline import run_baseline
 from .brief import build_brief, verify_brief
-from .diagnosis import diagnose
-from .playbook import retrieve
 
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -41,14 +40,13 @@ def evaluate_market(market: str, planner: Planner | None = None) -> dict:
     """Run a fixture, returning reproducible checks and elapsed time."""
     started = perf_counter()
     if planner is None:
-        diagnosis = diagnose(DATA / "payments.csv", market=market)
-        playbook = retrieve(QUESTION, market, DATA / "playbooks")
+        diagnosis, playbook, brief = run_baseline(QUESTION, market, DATA)
         events = []
     else:
         result = run_agent(QUESTION, market, DATA, planner)
         diagnosis, playbook, events = result["diagnosis"], result["playbook"], result["events"]
+        brief = build_brief(diagnosis, playbook)
 
-    brief = build_brief(diagnosis, playbook)
     findings = diagnosis["findings"]
     rate_effect = sum(item["rate_effect_pp"] for item in findings)
     mix_effect = sum(item["mix_effect_pp"] for item in findings)

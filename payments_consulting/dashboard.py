@@ -11,8 +11,8 @@ from threading import Thread
 from urllib.parse import parse_qs
 from wsgiref.simple_server import WSGIServer, make_server
 
-from .diagnosis import BANKS, diagnose
-from .playbook import retrieve
+from .baseline import run_baseline
+from .diagnosis import BANKS
 
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -29,8 +29,7 @@ PERIODS = tuple(f"2026-{month:02d}" for month in range(2, 13))
 
 
 def render(market: str, question: str, bank: str = "", end_period: str = "") -> str:
-    diagnosis = diagnose(DATA / "payments.csv", market=market, bank=bank, end_period=end_period)
-    playbook = retrieve(question, market, DATA / "playbooks")
+    diagnosis, playbook, _ = run_baseline(question, market, DATA, bank=bank, end_period=end_period)
     options = "".join(
         f'<option value="{code}"{" selected" if code == market else ""}>{name}</option>'
         for code, name in MARKETS.items()
@@ -122,10 +121,11 @@ def run_events(market: str, question: str, mode: str, *, retriever=None, bank=""
                     on_event=lambda event: messages.put({"kind": "trace", "value": event}),
                 )
                 diagnosis, playbook = result["diagnosis"], result["playbook"]
+                brief = build_brief(diagnosis, playbook)
             else:
-                diagnosis = diagnose(DATA / "payments.csv", market=market, bank=bank, end_period=end_period)
-                playbook = retrieve(question, market, DATA / "playbooks")
-            brief = build_brief(diagnosis, playbook)
+                diagnosis, playbook, brief = run_baseline(
+                    question, market, DATA, bank=bank, end_period=end_period,
+                )
             if verify_brief(brief, diagnosis, playbook):
                 raise ValueError("Brief evidence verification failed.")
             output = {**brief, "monthly": diagnosis["monthly"]}
