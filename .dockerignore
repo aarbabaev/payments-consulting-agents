@@ -1,0 +1,7 @@
+**
+!requirements.txt
+!payments_consulting/
+!payments_consulting/**
+!data/
+!data/**
+**/__pycache__

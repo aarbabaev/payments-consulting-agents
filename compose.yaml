@@ -1,0 +1,36 @@
+name: card-approval-rate
+services:
+  dashboard:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18081:8080"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:14b}
+    depends_on:
+      ollama:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/', timeout=3).close()"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+  ollama:
+    image: ollama/ollama:0.13.5
+    restart: unless-stopped
+    gpus: all
+    environment:
+      OLLAMA_MODELS: /models
+    volumes:
+      - type: bind
+        source: ${OLLAMA_MODEL_STORE:-${USERPROFILE}/.ollama/models}
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5

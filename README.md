@@ -33,6 +33,12 @@ The **Credit card applications** scenario includes monthly application funnels a
 
 Try **Dubai Dune Bank** for December. The portfolio approval rate falls from 64% to 56.2%, with the decline concentrated in the mobile app. The agent can inspect channel counts and recorded reasons, retrieve application-specific playbooks, and generate a cited answer.
 
+## Docker demo
+
+The [live demo](https://card-approval-rate.aarbabaev.dev/?scenario=cards&bank=UAE-01) runs from a local Docker host through Cloudflare Tunnel.
+
+On a Docker host with NVIDIA GPU access, run `docker compose up -d --build --wait` to start the dashboard on `127.0.0.1:18081`. Ollama runs in its own container. On Windows it reads pre-downloaded weights from `%USERPROFILE%/.ollama/models`. Set `OLLAMA_MODEL_STORE` to use another model directory or `OLLAMA_MODEL` to select a different installed model. The default is `qwen3:14b`.
+
 ## Checks
 
 ```sh

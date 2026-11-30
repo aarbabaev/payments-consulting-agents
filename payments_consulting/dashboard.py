@@ -196,8 +196,9 @@ def application(environ, start_response, *, retriever=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
-    with make_server("127.0.0.1", args.port, application, server_class=DashboardServer) as server:
-        print(f"Open http://127.0.0.1:{server.server_port}", flush=True)
+    with make_server(args.host, args.port, application, server_class=DashboardServer) as server:
+        print(f"Listening on http://{args.host}:{server.server_port}", flush=True)
         server.serve_forever()
